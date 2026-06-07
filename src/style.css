@@ -1,0 +1,133 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-secondary-fixed-dim: #f9abff;
+  --color-void-black: #0a0b0e;
+  --color-surface-charcoal: #1f2026;
+  --color-surface-container-high: #292a2f;
+  --color-surface-dim: #121318;
+  --color-secondary-fixed: #ffd6fe;
+  --color-nebula-purple: #bc13fe;
+  --color-on-surface-variant: #e4bdc2;
+  --color-tertiary: #9ecaff;
+  --color-surface-variant: #34343a;
+  --color-glass-stroke: rgba(255, 255, 255, 0.12);
+  --color-secondary: #f9abff;
+  --color-surface-container: #1e1f24;
+  --color-primary-container: #ff4e7c;
+  --color-primary: #ffb2be;
+  --color-electric-pink: #ff007a;
+  --color-on-surface: #e3e2e9;
+  --color-background: #121318;
+  --color-surface: #121318;
+  --color-surface-container-low: #1a1b20;
+  --color-surface-container-lowest: #0d0e13;
+  --color-surface-container-highest: #34343a;
+  --color-surface-bright: #38393e;
+
+  --font-body-lg: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-body-sm: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-headline-lg: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-code-label: 'JetBrains Mono', ui-monospace, monospace;
+  --font-title-md: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-display-lg: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 20px;
+  --text-headline-lg: 32px;
+  --text-headline-lg--line-height: 40px;
+  --text-code-label: 12px;
+  --text-code-label--line-height: 16px;
+  --text-title-md: 20px;
+  --text-title-md--line-height: 28px;
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+}
+
+body {
+  background-color: #121318;
+  color: #e3e2e9;
+  overflow: hidden;
+  margin: 0;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  user-select: none;
+}
+
+.glass-panel {
+  background: rgba(25, 26, 31, 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.nebula-glow {
+  box-shadow: 0 0 20px rgba(255, 0, 122, 0.1);
+}
+
+.particle-bg {
+  background-image: radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.05) 1px, transparent 0);
+  background-size: 32px 32px;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #ff007a;
+}
+
+.chat-markdown p {
+  margin: 0 0 0.75rem;
+}
+
+.chat-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.chat-markdown pre {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: rgba(10, 11, 14, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow-x: auto;
+  font-family: var(--font-code-label);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.chat-markdown code {
+  font-family: var(--font-code-label);
+  font-size: 0.9em;
+}
+
+.chat-markdown :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f9abff;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+.selection\:bg-electric-pink\/30 *::selection {
+  background: rgba(255, 0, 122, 0.3);
+}
