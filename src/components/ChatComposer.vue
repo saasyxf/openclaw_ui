@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, watch } from 'vue'
+import ModelSelector from './ModelSelector.vue'
 import { useSpeechRecognition } from '../composables/useSpeechRecognition'
 import {
   fileToPendingAttachment,
@@ -8,19 +9,24 @@ import {
   revokePreviewUrl,
   type PendingAttachment,
 } from '../lib/attachments'
-import type { ContextUsage } from '../types/chat'
+import type { ContextUsage, ModelOption } from '../types/chat'
 
 const props = defineProps<{
   isConnected: boolean
   isGenerating: boolean
   assistantName: string
   currentModel: string
+  modelOptions: ModelOption[]
+  selectedModelValue: string
+  modelSelectorDisabled?: boolean
+  isLoadingModels?: boolean
   contextUsage: ContextUsage | null
 }>()
 
 const emit = defineEmits<{
   send: [text: string, attachments: PendingAttachment[]]
   abort: []
+  selectModel: [value: string]
 }>()
 
 const input = ref('')
@@ -310,12 +316,15 @@ onUnmounted(() => {
         </div>
 
         <div class="flex items-center gap-3">
-          <span
-            v-if="currentModel"
-            class="hidden sm:inline text-[11px] text-on-surface-variant truncate max-w-[200px]"
-          >
-            {{ currentModel }}
-          </span>
+          <ModelSelector
+            v-if="currentModel || modelOptions.length > 1 || isLoadingModels"
+            :options="modelOptions"
+            :selected-value="selectedModelValue"
+            :selected-label="currentModel || '默认模型'"
+            :disabled="modelSelectorDisabled"
+            :loading="isLoadingModels"
+            @select="(value) => emit('selectModel', value)"
+          />
           <button
             v-if="isGenerating"
             type="button"

@@ -15,12 +15,21 @@ import {
   toGatewayAttachments,
   type PendingAttachment,
 } from '../lib/attachments'
+import {
+  buildModelOptions,
+  formatModelDisplay,
+  parseModelCatalog,
+  qualifyModelId,
+  resolveSessionModel,
+} from '../lib/models'
 import { genIdempotencyKey } from '../lib/utils'
 import type {
   AgentIdentity,
   ChatMessage,
   ContextUsage,
   MessageBlock,
+  ModelCatalogItem,
+  ModelOption,
   SessionInfo,
 } from '../types/chat'
 import { useGatewayInject, type GatewayConnection } from './gatewayInjection'
@@ -42,7 +51,11 @@ export function useGateway(connection?: GatewayConnection) {
   const activeSessionKey = ref(sessionKeyFromLocation())
   const messages = ref<ChatMessage[]>([])
   const sessions = ref<SessionInfo[]>([])
-  const sessionDefaults = ref<{ contextTokens?: number }>({})
+  const sessionDefaults = ref<{ contextTokens?: number; model?: string; modelProvider?: string }>({})
+  const modelCatalog = ref<ModelCatalogItem[]>([])
+  const modelOverrides = ref<Record<string, string | null>>({})
+  const isLoadingModels = ref(false)
+  const isSwitchingModel = ref(false)
   const gatewaySessionId = ref<string | null>(null)
   const agentIdentity = ref<AgentIdentity | null>(null)
   const isGenerating = ref(false)
@@ -73,7 +86,53 @@ export function useGateway(connection?: GatewayConnection) {
     () => agentIdentity.value?.name || activeSession.value?.agentId || 'Assistant',
   )
 
-  const currentModel = computed(() => activeSession.value?.model ?? '')
+  const defaultModelValue = computed(() =>
+    resolveSessionModel(
+      sessionDefaults.value.model,
+      sessionDefaults.value.modelProvider,
+      modelCatalog.value,
+    ),
+  )
+
+  const defaultModelDisplay = computed(() =>
+    formatModelDisplay(defaultModelValue.value, modelCatalog.value),
+  )
+
+  const selectedModelValue = computed(() => {
+    const key = activeSessionKey.value
+    const override = modelOverrides.value[key]
+    if (override !== undefined) return override ?? ''
+    const session = activeSession.value
+    return resolveSessionModel(session?.model, session?.modelProvider, modelCatalog.value)
+  })
+
+  const modelOptions = computed<ModelOption[]>(() => {
+    const defaultLabel = defaultModelDisplay.value
+      ? `默认 (${defaultModelDisplay.value})`
+      : '默认模型'
+    const options = buildModelOptions(
+      modelCatalog.value,
+      selectedModelValue.value || undefined,
+      defaultModelValue.value || undefined,
+    )
+    return [{ value: '', label: defaultLabel }, ...options]
+  })
+
+  const currentModel = computed(() => {
+    const value = selectedModelValue.value
+    if (!value) {
+      return defaultModelDisplay.value || activeSession.value?.model || ''
+    }
+    return formatModelDisplay(value, modelCatalog.value) || value
+  })
+
+  const modelSelectorDisabled = computed(
+    () =>
+      !gateway.isConnected.value ||
+      isGenerating.value ||
+      isSwitchingModel.value ||
+      (isLoadingModels.value && modelCatalog.value.length === 0),
+  )
 
   function formatCompact(n: number): string {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
@@ -140,6 +199,9 @@ export function useGateway(connection?: GatewayConnection) {
         sessionDefaults.value = {
           contextTokens:
             typeof defaults.contextTokens === 'number' ? defaults.contextTokens : undefined,
+          model: typeof defaults.model === 'string' ? defaults.model : undefined,
+          modelProvider:
+            typeof defaults.modelProvider === 'string' ? defaults.modelProvider : undefined,
         }
       }
       const list = res.sessions
@@ -153,6 +215,8 @@ export function useGateway(connection?: GatewayConnection) {
           ),
           updatedAt: typeof record.updatedAt === 'number' ? record.updatedAt : undefined,
           model: typeof record.model === 'string' ? record.model : undefined,
+          modelProvider:
+            typeof record.modelProvider === 'string' ? record.modelProvider : undefined,
           agentId: typeof record.agentId === 'string' ? record.agentId : undefined,
           totalTokens: typeof record.totalTokens === 'number' ? record.totalTokens : undefined,
           contextTokens:
@@ -162,6 +226,72 @@ export function useGateway(connection?: GatewayConnection) {
       })
     } catch {
       /* optional */
+    }
+  }
+
+  async function loadModelCatalog() {
+    const client = gateway.clientRef.value
+    if (!client?.isConnected) return
+    isLoadingModels.value = true
+    try {
+      const res = await client.send('models.list', { view: 'configured' })
+      modelCatalog.value = parseModelCatalog(res.models)
+    } catch {
+      /* optional */
+    } finally {
+      isLoadingModels.value = false
+    }
+  }
+
+  async function switchModel(value: string) {
+    const normalized = value.trim()
+    if (resolveSessionModel(normalized, undefined, modelCatalog.value) === selectedModelValue.value) {
+      return
+    }
+
+    const client = gateway.clientRef.value
+    if (!client?.isConnected || isGenerating.value) return
+
+    const key = activeSessionKey.value
+    const previousOverride = modelOverrides.value[key]
+    const previousSessions = sessions.value
+
+    modelOverrides.value = {
+      ...modelOverrides.value,
+      [key]: normalized ? qualifyModelId(normalized) : null,
+    }
+    sessions.value = sessions.value.map((session) =>
+      session.key === key
+        ? {
+            ...session,
+            model: normalized || undefined,
+            modelProvider: normalized.includes('/')
+              ? normalized.split('/')[0]
+              : session.modelProvider,
+          }
+        : session,
+    )
+
+    isSwitchingModel.value = true
+    try {
+      const agentId = extractAgentId(key)
+      await client.send('sessions.patch', {
+        key,
+        ...(agentId ? { agentId } : {}),
+        model: normalized || null,
+      })
+      await loadSessions()
+      const { [key]: _, ...rest } = modelOverrides.value
+      modelOverrides.value = rest
+    } catch (err) {
+      modelOverrides.value = {
+        ...modelOverrides.value,
+        [key]: previousOverride,
+      }
+      sessions.value = previousSessions
+      gateway.connectError.value = parseGatewayError(err)
+    } finally {
+      isSwitchingModel.value = false
     }
   }
 
@@ -295,6 +425,7 @@ export function useGateway(connection?: GatewayConnection) {
 
   function onConnected() {
     void loadSessions()
+    void loadModelCatalog()
     void loadHistory(activeSessionKey.value)
     void loadAgentIdentity(activeSessionKey.value)
     bindClientEvents()
@@ -430,6 +561,10 @@ export function useGateway(connection?: GatewayConnection) {
     contextUsage,
     assistantName,
     currentModel,
+    modelOptions,
+    selectedModelValue,
+    modelSelectorDisabled,
+    isLoadingModels,
     isGenerating,
     isLoadingHistory,
     connectError: gateway.connectError,
@@ -438,6 +573,7 @@ export function useGateway(connection?: GatewayConnection) {
     connect: gateway.connect,
     sendMessage,
     abort,
+    switchModel,
     switchSession,
     createSession,
     openSettings: gateway.openSettings,

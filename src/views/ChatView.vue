@@ -12,12 +12,17 @@ const {
   messages,
   assistantName,
   currentModel,
+  modelOptions,
+  selectedModelValue,
+  modelSelectorDisabled,
+  isLoadingModels,
   contextUsage,
   isGenerating,
   isLoadingHistory,
   connectError,
   sendMessage,
   abort,
+  switchModel,
   openSettings,
 } = useChatInject()
 </script>
@@ -43,9 +48,14 @@ const {
       :is-generating="isGenerating"
       :assistant-name="assistantName"
       :current-model="currentModel"
+      :model-options="modelOptions"
+      :selected-model-value="selectedModelValue"
+      :model-selector-disabled="modelSelectorDisabled"
+      :is-loading-models="isLoadingModels"
       :context-usage="contextUsage"
       @send="(text, attachments) => sendMessage(text, attachments)"
       @abort="abort"
+      @select-model="switchModel"
     />
   </div>
 </template>

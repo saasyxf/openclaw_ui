@@ -26,10 +26,23 @@ export interface SessionInfo {
   label: string
   updatedAt?: number
   model?: string
+  modelProvider?: string
   agentId?: string
   totalTokens?: number
   contextTokens?: number
   hasActiveRun?: boolean
+}
+
+export interface ModelCatalogItem {
+  id: string
+  provider?: string
+  name?: string
+  alias?: string
+}
+
+export interface ModelOption {
+  value: string
+  label: string
 }
 
 export interface GatewayCredentials {
